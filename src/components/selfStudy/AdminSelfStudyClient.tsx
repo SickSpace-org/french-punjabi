@@ -22,6 +22,7 @@ import {
 import { useToast } from "@/components/admin/ToastProvider";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import { LocalDateTime, TimeLeft } from "./LocalTime";
+import FeedbackPanel from "./FeedbackPanel";
 
 type Tab = "submissions" | "homework";
 type KindFilter = "ALL" | "PDF" | "VOICE";
@@ -124,6 +125,7 @@ function SubmissionCard({
       ) : (
         <p className="mt-3 text-xs text-navy/45">File link unavailable — refresh the page.</p>
       )}
+      <FeedbackPanel key={`${s.id}-${s.feedback_at ?? ""}`} submission={s} />
     </div>
   );
 }

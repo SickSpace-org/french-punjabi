@@ -28,6 +28,14 @@ export function buildSubmissionPath(studentId: string, fileName: string) {
   return `submissions/${studentId}/${Date.now()}-${safeFileName(fileName)}`;
 }
 
+/** A teacher's voice-note reply, kept next to that student's own files. */
+export function buildFeedbackPath(studentId: string, fileName: string) {
+  return `feedback/${studentId}/${Date.now()}-${safeFileName(fileName)}`;
+}
+
+/** Longest text feedback a teacher can send. */
+export const MAX_FEEDBACK_TEXT = 4000;
+
 /**
  * Storage checks the upload's content type against the bucket's allowed
  * list, which has no codec parameters — "audio/webm;codecs=opus" must go up
