@@ -20,6 +20,7 @@ import { useToast } from "@/components/admin/ToastProvider";
 import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import VoiceRecorder, { type Recording } from "./VoiceRecorder";
 import { LocalDateTime, TimeLeft } from "./LocalTime";
+import { FeedbackView } from "./FeedbackPanel";
 
 type Mode = "PDF" | "VOICE";
 
@@ -373,7 +374,11 @@ export default function StudentSelfStudy({
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    {s.reviewed_at ? (
+                    {s.feedback_text || s.feedback_audio_path ? (
+                      <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-green-700">
+                        Feedback received
+                      </span>
+                    ) : s.reviewed_at ? (
                       <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-green-700">
                         Checked by teacher
                       </span>
@@ -404,6 +409,17 @@ export default function StudentSelfStudy({
                       Open PDF
                     </a>
                   )
+                ) : null}
+                {s.feedback_text || s.feedback_audio_path ? (
+                  <div className="mt-4">
+                    <FeedbackView
+                      heading="Feedback from your teacher"
+                      text={s.feedback_text}
+                      audioUrl={s.feedbackAudioUrl}
+                      durationSeconds={s.feedback_duration_seconds}
+                      at={s.feedback_at}
+                    />
+                  </div>
                 ) : null}
               </div>
             ))

@@ -69,11 +69,14 @@ export async function deleteMySubmission(submissionId: string): Promise<ActionRe
     .from("self_study_submissions")
     .delete()
     .eq("id", submissionId)
-    .select("storage_path")
+    .select("storage_path, feedback_audio_path")
     .maybeSingle();
 
   if (error || !row) return { ok: false, error: "Couldn't delete this." };
-  await createAdminClient().storage.from(SELF_STUDY_BUCKET).remove([row.storage_path]);
+  // The teacher's voice-note reply (if any) goes with it.
+  await createAdminClient()
+    .storage.from(SELF_STUDY_BUCKET)
+    .remove(row.feedback_audio_path ? [row.storage_path, row.feedback_audio_path] : [row.storage_path]);
   revalidateSelfStudy();
   return { ok: true };
 }

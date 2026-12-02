@@ -750,6 +750,12 @@ export type SelfStudySubmissionRow = {
   file_name: string;
   duration_seconds: number | null;
   reviewed_at: string | null;
+  /** Teacher feedback — see supabase/070_self_study_feedback.sql. */
+  feedback_text: string | null;
+  /** feedback/{student_id}/… in the self-study bucket. */
+  feedback_audio_path: string | null;
+  feedback_duration_seconds: number | null;
+  feedback_at: string | null;
   created_at: string;
   expires_at: string;
 };
@@ -782,6 +788,8 @@ export type AssignmentSubmissionRow = {
   created_at: string;
   expires_at: string;
 };
+
+type SelfStudyFeedbackField = "feedback_text" | "feedback_audio_path" | "feedback_duration_seconds" | "feedback_at";
 
 type TableDef<Row, Insert, Update> = {
   Row: Row;
@@ -1231,11 +1239,11 @@ export type Database = {
       >;
       self_study_submissions: TableDef<
         SelfStudySubmissionRow,
-        Omit<SelfStudySubmissionRow, "id" | "created_at" | "expires_at" | "reviewed_at"> & {
+        Omit<SelfStudySubmissionRow, "id" | "created_at" | "expires_at" | "reviewed_at" | SelfStudyFeedbackField> & {
           id?: string;
           reviewed_at?: string | null;
         },
-        Partial<Pick<SelfStudySubmissionRow, "reviewed_at">>
+        Partial<Pick<SelfStudySubmissionRow, "reviewed_at" | SelfStudyFeedbackField>>
       >;
       assignments: TableDef<
         AssignmentRow,

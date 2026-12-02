@@ -41,8 +41,14 @@ export type SelfStudyAssignmentView = SelfStudyAssignmentRow & {
 
 export type SelfStudySubmissionView = SelfStudySubmissionRow & {
   url: string | null;
+  /** Signed link to the teacher's voice-note feedback, if there is one. */
+  feedbackAudioUrl: string | null;
   assignmentTitle: string | null;
 };
+
+function submissionPaths(submissions: SelfStudySubmissionRow[]) {
+  return submissions.flatMap((s) => (s.feedback_audio_path ? [s.storage_path, s.feedback_audio_path] : [s.storage_path]));
+}
 
 export type AdminSelfStudySubmissionView = SelfStudySubmissionView & {
   studentName: string;
@@ -96,7 +102,7 @@ export async function getAdminSelfStudy(supabase: Supabase): Promise<AdminSelfSt
 
   const urls = await signPaths(supabase, [
     ...assignments.map((a) => a.storage_path),
-    ...submissions.map((s) => s.storage_path),
+    ...submissionPaths(submissions),
   ]);
 
   const titleById = new Map(assignments.map((a) => [a.id, a.title]));
@@ -115,6 +121,7 @@ export async function getAdminSelfStudy(supabase: Supabase): Promise<AdminSelfSt
     submissions: submissions.map((s) => ({
       ...s,
       url: urls.get(s.storage_path) ?? null,
+      feedbackAudioUrl: s.feedback_audio_path ? (urls.get(s.feedback_audio_path) ?? null) : null,
       assignmentTitle: s.assignment_id ? (titleById.get(s.assignment_id) ?? null) : null,
       studentName: studentById.get(s.student_id)?.full_name ?? "Unknown student",
       studentEmail: studentById.get(s.student_id)?.email ?? "",
@@ -156,7 +163,7 @@ export async function getStudentSelfStudy(supabase: Supabase): Promise<StudentSe
 
   const urls = await signPaths(createAdminClient(), [
     ...assignments.map((a) => a.storage_path),
-    ...submissions.map((s) => s.storage_path),
+    ...submissionPaths(submissions),
   ]);
   const titleById = new Map(assignments.map((a) => [a.id, a.title]));
 
@@ -169,6 +176,7 @@ export async function getStudentSelfStudy(supabase: Supabase): Promise<StudentSe
     submissions: submissions.map((s) => ({
       ...s,
       url: urls.get(s.storage_path) ?? null,
+      feedbackAudioUrl: s.feedback_audio_path ? (urls.get(s.feedback_audio_path) ?? null) : null,
       assignmentTitle: s.assignment_id ? (titleById.get(s.assignment_id) ?? null) : null,
     })),
   };
