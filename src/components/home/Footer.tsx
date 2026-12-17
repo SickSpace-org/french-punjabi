@@ -15,6 +15,7 @@ const QUICK_LINKS = [
   { label: "Program", href: "/program" },
   { label: "Courses", href: "/courses" },
   { label: "Results", href: "/results" },
+  { label: "My Story", href: "/my-story" },
   ...(RESOURCES_ENABLED ? [{ label: "Resources", href: "/resources" }] : []),
   { label: "Why Us", href: "/#why-us" },
   { label: "Contact", href: "/contact" },
