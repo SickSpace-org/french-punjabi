@@ -92,7 +92,7 @@ function Block({ block }: { block: StoryBlock }) {
         <div className="grid gap-6 py-2 sm:grid-cols-2">
           {block.items.map((item, i) => (
             <Reveal key={item.label} delayMs={i * 120} variant={i === 0 ? "left" : "right"}>
-              <p className="mb-3 inline-flex rounded-full bg-red px-4 py-1.5 text-sm font-semibold text-white shadow-sm shadow-red/30">
+              <p className="mb-3 inline-flex rounded-2xl bg-red px-4 py-1.5 text-sm font-semibold leading-snug text-white shadow-sm shadow-red/30">
                 {item.label}
               </p>
               <Photo photo={item.photo} tilt={i === 0 ? "left" : "right"} />

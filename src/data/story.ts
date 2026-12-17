@@ -172,8 +172,8 @@ export const STORY_CHAPTERS: StoryChapter[] = [
       {
         type: "results",
         items: [
-          { label: "TEF Canada — C1 Level", photo: PHOTOS.tefC1 },
-          { label: "TCF Canada — C1 Level", photo: PHOTOS.tcfC1 },
+          { label: "TEF Canada — C1 in reading, writing and speaking", photo: PHOTOS.tefC1 },
+          { label: "TCF Canada — C1 in listening and reading", photo: PHOTOS.tcfC1 },
         ],
       },
       {
