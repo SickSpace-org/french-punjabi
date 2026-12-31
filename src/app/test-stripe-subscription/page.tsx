@@ -43,6 +43,7 @@ export default async function TestStripeSubscriptionPage({
       "id, name, time_label, timezone, availability_status, total_slots, filled_slots, held_slots, phases ( title ), levels ( name, phases ( title ) )"
     )
     .eq("is_active", true)
+    .eq("is_one_on_one", false)
     .order("display_order");
 
   const batches: TestBatchOption[] = ((batchData as unknown as BatchListRow[]) ?? [])

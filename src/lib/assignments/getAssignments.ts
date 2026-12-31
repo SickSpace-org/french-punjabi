@@ -80,9 +80,7 @@ export async function getAdminAssignments(supabase: Supabase): Promise<AdminAssi
   const assignments = assignmentsResult.data ?? [];
   const submissions = submissionsResult.data ?? [];
 
-  const { options: batchOptions, holders } = await getBatchOptionsWithHolders(supabase, courseData.phases, {
-    hideUnusedOneOnOne: true,
-  });
+  const { options: batchOptions, holders } = await getBatchOptionsWithHolders(supabase, courseData.phases);
   const batchLabelById = new Map<string, string>();
   for (const phase of courseData.phases) {
     for (const b of phase.batches) batchLabelById.set(b.id, labelBatchOption(phase.title, null, b, holders));

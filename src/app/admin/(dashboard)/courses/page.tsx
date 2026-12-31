@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { getAdminCourseData } from "@/lib/courses/getAdminCourseData";
+import { getAdminCourseData, withoutEmptySlots } from "@/lib/courses/getAdminCourseData";
+import { isOneOnOneOfferKey } from "@/lib/oneOnOne/offers";
 import CoursesAdminClient from "./CoursesAdminClient";
 
 export default async function AdminCoursesPage() {
@@ -18,7 +19,7 @@ export default async function AdminCoursesPage() {
       </p>
 
       <div className="mt-8">
-        <CoursesAdminClient initialPhases={phases} initialProgramOffers={programOffers} teachers={teachers} />
+        <CoursesAdminClient initialPhases={withoutEmptySlots(phases)} initialProgramOffers={programOffers.filter((o) => !isOneOnOneOfferKey(o.key))} teachers={teachers} />
       </div>
     </div>
   );

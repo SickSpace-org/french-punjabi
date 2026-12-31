@@ -2,7 +2,6 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { reopenSlot } from "@/lib/oneOnOne/slots";
-import { notifyOneOnOnePhase } from "@/lib/oneOnOne/notifyPhase";
 
 /** How long a slot stays held for someone who hasn't paid. */
 export const HOLD_HOURS = 48;
@@ -11,7 +10,7 @@ export const HOLD_HOURS = 48;
  * Releases one-on-one slots that were reserved but never paid for within
  * HOLD_HOURS, so an abandoned (or malicious) reservation can't lock a slot
  * forever. The unpaid enrollment is marked "not interested" and the slot goes
- * back to open; anyone waiting for that phase is emailed. A hold with no live
+ * back to open. Nobody is emailed. A hold with no live
  * enrollment behind it (the server died between reserving and saving) is
  * released on the same clock, using the slot's own last-update time.
  *
@@ -25,14 +24,13 @@ export async function releaseStaleOneOnOneHolds(): Promise<number> {
 
     const { data: held, error } = await admin
       .from("batches")
-      .select("id, phase_id, updated_at")
+      .select("id, updated_at")
       .eq("is_one_on_one", true)
       .gt("held_slots", 0);
     // Also the "column doesn't exist yet" case before supabase/067 is run.
     if (error || !held?.length) return 0;
 
     let released = 0;
-    const phases = new Set<string>();
     for (const slot of held) {
       const { data: holder } = await admin
         .from("enrollments")
@@ -51,13 +49,9 @@ export async function releaseStaleOneOnOneHolds(): Promise<number> {
       }
 
       const result = await reopenSlot(slot.id);
-      if (result.ok) {
-        released += 1;
-        if (slot.phase_id) phases.add(slot.phase_id);
-      }
+      if (result.ok) released += 1;
     }
 
-    for (const phaseId of phases) await notifyOneOnOnePhase(admin, phaseId);
     if (released > 0) {
       revalidatePath("/admin/one-on-one");
       revalidatePath("/courses", "layout");

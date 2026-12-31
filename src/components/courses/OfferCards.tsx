@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { ArrowRight, RotateCcw, UserRound } from "lucide-react";
+import { ArrowRight, RotateCcw } from "lucide-react";
 import Reveal from "@/components/Reveal";
 import type { Phase, ProgramOffers } from "@/lib/courses/types";
 import { OFFER_HREF } from "@/data/offerDetails";
-import { PERSONALISED_HREF } from "@/data/personalisedOneOnOne";
 
 type OfferCardsProps = {
   phases: Phase[];
@@ -28,8 +27,8 @@ function ArrowPill({ label, light = false }: { label: string; light?: boolean })
 
 /** The complete program and the two extras, each linking to its own page. */
 export default function OfferCards({ phases, programOffers }: OfferCardsProps) {
-  const { complete_program: complete, redo_month: redo, personalised_one_on_one: oneOnOne } = programOffers;
-  if (!complete && !redo && !oneOnOne) return null;
+  const { complete_program: complete, redo_month: redo } = programOffers;
+  if (!complete && !redo) return null;
 
   const perPhaseTotal = phases.reduce((sum, p) => sum + p.pricing.full.base, 0);
   const saving = complete ? perPhaseTotal - complete.base : 0;
@@ -39,7 +38,7 @@ export default function OfferCards({ phases, programOffers }: OfferCardsProps) {
       <Reveal>
         <h2 className="font-display text-3xl font-semibold tracking-tight text-navy">More ways to study</h2>
         <p className="mt-3 max-w-2xl text-lg text-navy/65">
-          Take the whole program in one go, go over a month again, or learn one-on-one.
+          Take the whole program in one go, or go over a month again.
         </p>
       </Reveal>
 
@@ -102,7 +101,7 @@ export default function OfferCards({ phases, programOffers }: OfferCardsProps) {
         </Reveal>
       ) : null}
 
-      {redo || oneOnOne ? (
+      {redo ? (
         <ul className="mt-5 grid gap-5 md:grid-cols-2">
           {redo ? (
             <li className="flex">
@@ -132,33 +131,6 @@ export default function OfferCards({ phases, programOffers }: OfferCardsProps) {
             </li>
           ) : null}
 
-          {oneOnOne ? (
-            <li className="flex">
-              <Reveal delayMs={160} className="flex w-full">
-                <Link
-                  href={PERSONALISED_HREF}
-                  className={`${CARD_LINK} border border-navy/10 bg-white p-7 shadow-sm hover:shadow-2xl hover:shadow-navy/15`}
-                >
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-soft text-navy transition-transform duration-500 group-hover:scale-110">
-                    <UserRound className="h-5 w-5" strokeWidth={2} />
-                  </span>
-                  <h3 className="mt-6 font-display text-2xl font-semibold tracking-tight text-navy">
-                    {oneOnOne.label}
-                  </h3>
-                  <p className="mt-2 mb-7 leading-relaxed text-navy/65">
-                    A private batch with only you and your teacher, with the full student portal included.
-                  </p>
-                  <div className="mt-auto flex items-end justify-between gap-4 border-t border-navy/10 pt-5">
-                    <p className="font-semibold text-navy">
-                      ${oneOnOne.total ?? oneOnOne.base}
-                      <span className="font-normal text-navy/50">/month</span>
-                    </p>
-                    <ArrowPill label={`About ${oneOnOne.label}`} />
-                  </div>
-                </Link>
-              </Reveal>
-            </li>
-          ) : null}
         </ul>
       ) : null}
     </div>
