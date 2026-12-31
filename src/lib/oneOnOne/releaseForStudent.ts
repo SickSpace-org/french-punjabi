@@ -3,8 +3,6 @@ import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 import { reopenSlot } from "@/lib/oneOnOne/slots";
-import { notifyOneOnOnePhase } from "@/lib/oneOnOne/notifyPhase";
-import { createAdminClient } from "@/lib/supabase/admin";
 
 type AdminSupabase = SupabaseClient<Database>;
 
@@ -34,13 +32,11 @@ export async function isSlotHolder(supabase: AdminSupabase, batchId: string, enr
   return holder?.id === enrollmentId;
 }
 
-/** Puts one slot back to open and emails anyone waiting for its phase. Best-effort; never throws. */
+/** Releases one slot. Nobody is emailed: one-on-one is closed to new students. Best-effort; never throws. */
 export async function freeOneOnOneSlot(supabase: AdminSupabase, batchId: string): Promise<boolean> {
   try {
-    const { data: slot } = await supabase.from("batches").select("phase_id").eq("id", batchId).maybeSingle();
     const result = await reopenSlot(batchId);
     if (!result.ok) return false;
-    if (slot?.phase_id) await notifyOneOnOnePhase(supabase, slot.phase_id);
     revalidateOneOnOne();
     return true;
   } catch (error) {
@@ -75,28 +71,4 @@ export async function releaseOneOnOneSlotsForStudent(supabase: AdminSupabase, st
     console.error("[One-on-one] Failed to free slot for student:", error);
     return 0;
   }
-}
-
-/**
- * When an admin assigns a student to a one-on-one slot by hand (Students ->
- * change course), the slot must be taken so nobody else can reserve it. Marks
- * it as a seat in use if it is currently free. Returns false when the slot is
- * already reserved or taken, so the caller can refuse the move.
- */
-export async function claimOneOnOneSlotForAssignment(batchId: string): Promise<boolean> {
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("batches")
-    .update({ filled_slots: 1, availability_status: "full" })
-    .eq("id", batchId)
-    .eq("is_one_on_one", true)
-    .eq("held_slots", 0)
-    .eq("filled_slots", 0)
-    .in("availability_status", ["available", "almost_full"])
-    .select("id");
-  if (error) {
-    console.error("[One-on-one] Failed to claim slot for assignment:", error);
-    return false;
-  }
-  return (data?.length ?? 0) === 1;
 }

@@ -4,6 +4,7 @@ import { createPublicClient } from "@/lib/supabase/server";
 import { sendAdminWaitlistNotification, sendWaitlistJoinedEmail } from "@/lib/email/send";
 import { BATCH_SELECT, describeBatch, type WaitlistBatchRow } from "./waitlistNotify";
 import { validateEnrollmentFields, type EnrollmentFieldErrors } from "./validate";
+import { isOneOnOneBatch } from "@/lib/oneOnOne/guards";
 
 export type WaitlistPayload = {
   batchId: string;
@@ -36,7 +37,7 @@ export async function joinWaitlist(payload: WaitlistPayload): Promise<WaitlistRe
     .eq("id", payload.batchId)
     .maybeSingle();
   const batch = data as unknown as WaitlistBatchRow | null;
-  if (batchError || !batch || !batch.is_active) {
+  if (batchError || !batch || !batch.is_active || (await isOneOnOneBatch(supabase, batch.id))) {
     return { ok: false, error: "batch_unavailable" };
   }
 

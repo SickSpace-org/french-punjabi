@@ -3,7 +3,8 @@ import { tool } from "ai";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BatchRow, Database } from "@/types/database";
-import { getAdminCourseData } from "@/lib/courses/getAdminCourseData";
+import { getAdminCourseData, withoutEmptySlots } from "@/lib/courses/getAdminCourseData";
+import { isOneOnOneOfferKey } from "@/lib/oneOnOne/offers";
 import { formatBatchTiming } from "@/lib/courses/batchLabel";
 import {
   createBatch as createBatchAction,
@@ -27,7 +28,9 @@ export function buildCourseTools(supabase: SupabaseClient<Database>) {
         "List every Phase, Level, and Batch (with ids, names, current timing, and pricing) so you can look up the right id before creating, editing, or swapping a batch, or resolving what the admin means by a name like 'Level 2' or 'October batch'.",
       inputSchema: z.object({}),
       execute: async () => {
-        const { phases, programOffers } = await getAdminCourseData(supabase);
+        const data = await getAdminCourseData(supabase);
+        const phases = withoutEmptySlots(data.phases);
+        const programOffers = data.programOffers.filter((o) => !isOneOnOneOfferKey(o.key));
         return {
           phases: phases.map((phase) => ({
             phaseId: phase.id,

@@ -10,12 +10,11 @@ import { getStripeClient } from "@/lib/stripe/client";
 import { sendFeeReminderEmail, sendStudentLoginCredentials, sendStudentPortalAccess } from "@/lib/email/send";
 import { formatBatchTiming, formatCourseLabel } from "@/lib/courses/batchLabel";
 import {
-  claimOneOnOneSlotForAssignment,
   freeOneOnOneSlot,
   isSlotHolder,
   releaseOneOnOneSlotsForStudent,
 } from "@/lib/oneOnOne/releaseForStudent";
-import { getOneOnOneSlotInfo } from "@/lib/oneOnOne/guards";
+import { isOneOnOneBatch } from "@/lib/oneOnOne/guards";
 
 /** 192 bits of entropy, URL-safe — mirrors inviteAndLink.ts's generator. */
 function generateAccessToken(): string {
@@ -581,13 +580,9 @@ export async function updateStudentCourse(
       ? previous.batch_id
       : null;
 
-  // Moving INTO a one-on-one slot must take it, so nobody else can reserve it.
-  const claimedNewSlot =
-    movingToNewBatch || !previous?.batch_id
-      ? (await getOneOnOneSlotInfo(supabase, batch.id)).isOneOnOne
-      : false;
-  if (claimedNewSlot && !(await claimOneOnOneSlotForAssignment(batch.id))) {
-    return { ok: false, error: "That one-on-one slot is already reserved or taken." };
+  // One-on-one is closed: nobody can be moved into a slot they aren't already in.
+  if (previous?.batch_id !== batch.id && (await isOneOnOneBatch(supabase, batch.id))) {
+    return { ok: false, error: "One-on-one is closed to new students." };
   }
 
   const { error } = await supabase
@@ -602,10 +597,7 @@ export async function updateStudentCourse(
     })
     .eq("id", enrollmentId);
 
-  if (error) {
-    if (claimedNewSlot) await freeOneOnOneSlot(supabase, batch.id);
-    return { ok: false, error: error.message };
-  }
+  if (error) return { ok: false, error: error.message };
 
   if (oldSlotId) await freeOneOnOneSlot(supabase, oldSlotId);
 

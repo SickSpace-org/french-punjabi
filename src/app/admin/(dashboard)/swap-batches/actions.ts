@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { formatBatchTiming, formatCourseLabel } from "@/lib/courses/batchLabel";
 import type { AvailabilityStatus } from "@/types/database";
+import { isOneOnOneBatch } from "@/lib/oneOnOne/guards";
 
 export type SwapBatchInput = {
   name: string;
@@ -68,6 +69,8 @@ export async function swapBatch(
     .eq("id", oldBatchId)
     .maybeSingle();
   if (oldBatchError || !oldBatch) return { ok: false, error: "Batch not found." };
+  // Swapping copies a batch into a new ordinary one, which would turn a private slot into a public group class.
+  if (await isOneOnOneBatch(supabase, oldBatchId)) return { ok: false, error: "One-on-one slots can't be swapped." };
 
   // Only used to confirm the source batch actually belongs to some phase —
   // the target phase is independently resolved below and no longer has to

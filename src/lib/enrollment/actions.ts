@@ -8,9 +8,7 @@ import { generateEnrollmentRef } from "./ref";
 import type { EnrollmentPayload, EnrollmentResult, EnrollmentOrCheckoutResult } from "./types";
 import type { PaymentMode, PreferredContactMethod, ProgramOfferKey } from "@/types/database";
 import { formatBatchTiming } from "@/lib/courses/batchLabel";
-import { PERSONALISED_OFFER_KEY } from "@/data/personalisedOneOnOne";
-import { hasOpenOneOnOneReservation, releaseReservedSlot, reserveOneOnOneSlot } from "@/lib/oneOnOne/slots";
-import { getOneOnOneSlotInfo } from "@/lib/oneOnOne/guards";
+import { isOneOnOneBatch } from "@/lib/oneOnOne/guards";
 import { isStripeEnrollEnabled } from "./stripeEnrollFlag";
 import { createPublicEnrollCheckout } from "@/lib/payments/publicEnrollCheckout";
 
@@ -67,7 +65,6 @@ export async function submitEnrollment(payload: EnrollmentPayload): Promise<Enro
   let levelId: string | null = null;
   let batchId: string | null = null;
   let programOfferKey: ProgramOfferKey | null = null;
-  let isOneOnOne = false;
   let phaseName: string;
   let levelName: string | null = null;
   let batchTiming: string;
@@ -85,13 +82,7 @@ export async function submitEnrollment(payload: EnrollmentPayload): Promise<Enro
       .maybeSingle();
 
     const batch = data as unknown as BatchLookupRow | null;
-    // Read separately (and tolerantly) so ordinary enrollments keep working even
-    // before supabase/067 has been run. A reserved one-on-one slot sits in
-    // held_slots until payment is confirmed, so it must count against the seat
-    // here or a second person could submit for it.
-    const slotInfo = batch ? await getOneOnOneSlotInfo(supabase, batch.id) : { isOneOnOne: false, held: 0 };
-    const seatsLeft =
-      batch?.total_slots != null ? batch.total_slots - batch.filled_slots - (slotInfo.isOneOnOne ? slotInfo.held : 0) : null;
+    const seatsLeft = batch?.total_slots != null ? batch.total_slots - batch.filled_slots : null;
 
     if (
       error ||
@@ -101,6 +92,11 @@ export async function submitEnrollment(payload: EnrollmentPayload): Promise<Enro
       seatsLeft === 0 ||
       (seatsLeft ?? 0) < 0
     ) {
+      return { ok: false, error: "batch_unavailable" };
+    }
+
+    // One-on-one is closed to new students. Existing slots stay in the database, so refuse their ids here.
+    if (await isOneOnOneBatch(supabase, batch.id)) {
       return { ok: false, error: "batch_unavailable" };
     }
 
@@ -127,45 +123,24 @@ export async function submitEnrollment(payload: EnrollmentPayload): Promise<Enro
     levelName = batch.levels?.name ?? null;
     batchTiming = formatBatchTiming(batch);
 
-    isOneOnOne = slotInfo.isOneOnOne;
+    paymentMode = payload.paymentMode === "monthly" ? "monthly" : "full";
 
-    if (isOneOnOne) {
-      // One-on-one slots are always the monthly personalised price, the same for
-      // every phase, so it comes from the program offer, never the phase's own
-      // pricing and never from the client.
-      paymentMode = "monthly";
-      const { data: offer, error: offerError } = await supabase
-        .from("program_offers")
-        .select("is_active, base_price, display_total, currency")
-        .eq("key", PERSONALISED_OFFER_KEY)
-        .maybeSingle();
+    const { data: pricingRow, error: pricingError } = await supabase
+      .from("pricing")
+      .select("base_price, tax_rate, display_total, currency")
+      .eq("phase_id", pricingPhaseId ?? "")
+      .eq("payment_mode", paymentMode)
+      .maybeSingle();
 
-      if (offerError || !offer || !offer.is_active) {
-        return { ok: false, error: "pricing_unavailable" };
-      }
-      amountDue = Number(offer.display_total ?? offer.base_price);
-      currency = offer.currency;
-    } else {
-      paymentMode = payload.paymentMode === "monthly" ? "monthly" : "full";
-
-      const { data: pricingRow, error: pricingError } = await supabase
-        .from("pricing")
-        .select("base_price, tax_rate, display_total, currency")
-        .eq("phase_id", pricingPhaseId ?? "")
-        .eq("payment_mode", paymentMode)
-        .maybeSingle();
-
-      if (pricingError || !pricingRow) {
-        return { ok: false, error: "pricing_unavailable" };
-      }
-
-      amountDue = Number(pricingRow.display_total);
-      currency = pricingRow.currency;
+    if (pricingError || !pricingRow) {
+      return { ok: false, error: "pricing_unavailable" };
     }
+
+    amountDue = Number(pricingRow.display_total);
+    currency = pricingRow.currency;
   } else if (payload.programOfferKey) {
-    // The personalised one-on-one is only bookable through a specific slot
-    // (batchId), and the retired Calendly one-on-one is no longer offered.
-    if (payload.programOfferKey === PERSONALISED_OFFER_KEY || payload.programOfferKey === "one_on_one_testing") {
+    // Neither one-on-one offer is sold any more.
+    if (payload.programOfferKey === "personalised_one_on_one" || payload.programOfferKey === "one_on_one_testing") {
       return { ok: false, error: "offer_unavailable" };
     }
 
@@ -213,19 +188,6 @@ export async function submitEnrollment(payload: EnrollmentPayload): Promise<Enro
     };
   }
 
-  // One open reservation per person, so nobody can hold several slots at once
-  // (or lock the whole list) while they decide.
-  if (isOneOnOne && (await hasOpenOneOnOneReservation(email))) {
-    return { ok: false, error: "already_reserved" };
-  }
-
-  // First come, first served: take the one-on-one slot atomically, now that every
-  // other check has passed. If someone else submitted a moment ago this fails and
-  // the student is told the slot is gone, before any enrollment row exists.
-  if (isOneOnOne && batchId && !(await reserveOneOnOneSlot(batchId))) {
-    return { ok: false, error: "batch_unavailable" };
-  }
-
   // The anon role has no SELECT policy on enrollments, so `.select().single()`
   // after the insert would fail even on success (RLS gates INSERT...RETURNING
   // too) — generate the id ourselves instead of reading it back.
@@ -269,7 +231,6 @@ export async function submitEnrollment(payload: EnrollmentPayload): Promise<Enro
 
   if (insertError) {
     console.error("[Enrollment] Failed to save enrollment:", insertError);
-    if (isOneOnOne && batchId) await releaseReservedSlot(batchId);
     return { ok: false, error: "save_failed" };
   }
 
@@ -326,7 +287,7 @@ export async function submitEnrollment(payload: EnrollmentPayload): Promise<Enro
  * a redirect URL.
  */
 export async function submitEnrollmentOrCheckout(payload: EnrollmentPayload): Promise<EnrollmentOrCheckoutResult> {
-  if (payload.manualOnly || !isStripeEnrollEnabled() || !payload.batchId) {
+  if (!isStripeEnrollEnabled() || !payload.batchId) {
     return submitEnrollment(payload);
   }
 

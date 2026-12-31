@@ -40,7 +40,7 @@ export default async function SwapBatchesPage() {
     const activeLevels = phase.levels.filter((l) => l.is_active);
 
     for (const batch of phase.batches) {
-      if (!batch.is_active) continue;
+      if (!batch.is_active || batch.is_one_on_one) continue;
       rows.push({
         batch,
         phaseId: phase.id,
@@ -55,7 +55,7 @@ export default async function SwapBatchesPage() {
       const nextLevel = activeLevels[index + 1] ?? null;
 
       for (const batch of level.batches) {
-        if (!batch.is_active) continue;
+        if (!batch.is_active || batch.is_one_on_one) continue;
         rows.push({
           batch,
           phaseId: phase.id,

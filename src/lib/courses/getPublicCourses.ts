@@ -1,7 +1,7 @@
 import { createPublicClient } from "@/lib/supabase/server";
 import { sweepStaleHoldsThrottled } from "@/lib/oneOnOne/staleHolds";
 import type { BatchRow, LevelRow, PhaseRow, PricingRow, ProgramOfferRow } from "@/types/database";
-import type { Batch, OneOnOneSlot, Phase, PhasePricingMode, ProgramOffers, Timing } from "./types";
+import type { Batch, Phase, PhasePricingMode, ProgramOffers, Timing } from "./types";
 
 const BASE_BATCH_COLUMNS =
   "id, slug, name, teacher_name, time_label, timezone, note, is_tbd, availability_status, total_slots, filled_slots, display_order, is_active";
@@ -46,38 +46,11 @@ function toPricingMode(row: PricingRow | undefined): PhasePricingMode {
   };
 }
 
-/** Group-class timings only: private one-on-one slots have their own section. */
+/** Group-class timings only. One-on-one slots are no longer sold, so they are never listed. */
 function visibleBatches(rows: BatchRow[]) {
   return rows
     .filter((row) => row.is_active && row.availability_status !== "hidden" && !row.is_one_on_one)
     .sort(byDisplayOrder);
-}
-
-/**
- * A one-on-one slot is open until someone reserves it. Reserving sets
- * availability_status to "full" and holds the seat (held_slots) until the
- * admin confirms payment (filled_slots) or reopens the slot, so all three
- * are checked.
- */
-export function isOneOnOneSlotOpen(row: Pick<BatchRow, "is_active" | "availability_status" | "total_slots" | "filled_slots" | "held_slots">) {
-  return (
-    row.is_active &&
-    row.availability_status !== "hidden" &&
-    row.availability_status !== "full" &&
-    (row.total_slots ?? 1) - row.filled_slots - row.held_slots > 0
-  );
-}
-
-function oneOnOneSlots(rows: BatchRow[]): OneOnOneSlot[] {
-  return rows
-    .filter((row) => row.is_one_on_one && row.is_active && row.availability_status !== "hidden")
-    .sort(byDisplayOrder)
-    .map((row) => ({
-      id: row.id,
-      label: formatLabel(row.time_label, row.timezone),
-      teacher: row.teacher_name ?? undefined,
-      open: isOneOnOneSlotOpen(row),
-    }));
 }
 
 /**
@@ -145,8 +118,6 @@ function toPhase(row: PhaseQueryRow): Phase {
     badge: row.badge ?? undefined,
     description: row.description,
     batches,
-    oneOnOneSlots: oneOnOneSlots(row.batches),
-    dbId: row.id,
     pricing: {
       full: toPricingMode(pricingByMode.get("full")),
       monthly: toPricingMode(pricingByMode.get("monthly")),
@@ -157,8 +128,8 @@ function toPhase(row: PhaseQueryRow): Phase {
 function toProgramOffers(rows: ProgramOfferRow[]): ProgramOffers {
   const offers: ProgramOffers = {};
   for (const row of rows) {
-    // The old Calendly one-on-one was retired; its row is kept only for history.
-    if (!row.is_active || row.key === "one_on_one_testing") continue;
+    // One-on-one is no longer offered; its rows are kept only for history.
+    if (!row.is_active || row.key === "one_on_one_testing" || row.key === "personalised_one_on_one") continue;
     offers[row.key] = {
       label: row.label,
       base: Number(row.base_price),
@@ -199,7 +170,7 @@ export async function getPublicCourses(): Promise<{
   ]);
 
   // supabase/067 not run yet: the new columns don't exist (Postgres 42703), so
-  // read the pre-migration shape. One-on-one simply doesn't show until it is.
+  // read the pre-migration shape.
   const phasesResult = phasesAttempt.error?.code === "42703" ? await queryPhases(supabase, BASE_BATCH_COLUMNS) : phasesAttempt;
 
   if (phasesResult.error) throw phasesResult.error;
